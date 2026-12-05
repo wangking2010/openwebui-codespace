@@ -1,0 +1,28 @@
+{
+  "name": "椋羽 AI · Open WebUI + 免费号池",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-22.04",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "22",
+      "nodeGypDependencies": false
+    }
+  },
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": {
+      "label": "Open WebUI",
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh && bash .devcontainer/start.sh",
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "containerEnv": {
+    "TZ": "Asia/Shanghai"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": []
+    }
+  }
+}
