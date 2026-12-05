@@ -12,7 +12,8 @@
   "portsAttributes": {
     "8080": {
       "label": "Open WebUI",
-      "onAutoForward": "notify"
+      "onAutoForward": "notify",
+      "visibility": "public"
     }
   },
   "postCreateCommand": "bash .devcontainer/setup.sh && bash .devcontainer/start.sh",
