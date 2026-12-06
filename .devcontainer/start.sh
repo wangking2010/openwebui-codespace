@@ -68,5 +68,44 @@ else
   done
 fi
 
+# ---------- 3) 号池看门狗：进程意外退出时自动重启 ----------
+# 码空间每次 stop/start 会杀掉所有非 docker 进程；docker 容器有 --restart 能自愈，
+# 号池没有，所以这里起一个脱离终端的守护循环，每 45 秒体检一次。
+if ! pgrep -f "runtime/watchdog.sh" >/dev/null 2>&1; then
+  cat > "$LOG/watchdog.sh" <<'WD'
+#!/usr/bin/env bash
+# 号池看门狗（由 start.sh 生成）。PID 写进 watchdog.marker 便于去重。
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"
+export OUR_FREE_MODEL_BUN="$HOME/.bun/bin/bun"
+OFM_KEY="ofm-codespace-2026"
+while true; do
+  if ! curl -s --noproxy '*' -m 5 "http://127.0.0.1:18900/v1/models" -H "Authorization: Bearer $OFM_KEY" >/dev/null 2>&1; then
+    echo "[watchdog] $(date) 号池无响应，重启中..." >> "$ROOT/runtime/watchdog.log"
+    pkill -f "packages/standalone/cli.mjs" >/dev/null 2>&1
+    sleep 1
+    ( cd "$ROOT/ofm" && nohup node packages/standalone/cli.mjs --port 18900 \
+        --data-dir "$ROOT/runtime/ofm-data" >> "$ROOT/runtime/ofm.log" 2>&1 & )
+  fi
+  sleep 45
+done
+WD
+  chmod +x "$LOG/watchdog.sh"
+  setsid nohup bash "$LOG/watchdog.sh" >/dev/null 2>&1 &
+  echo "[start] 号池看门狗已启动（45s 体检一次）"
+else
+  echo "[start] 号池看门狗已在运行"
+fi
+
+# ---------- 4) 确保 8080 对外公开（重启后 GitHub 会把可见性打回 private）----------
+if command -v gh >/dev/null 2>&1 && [ -n "${CODESPACE_NAME:-}" ]; then
+  if gh codespace ports visibility 8080:public -c "$CODESPACE_NAME" >/dev/null 2>&1; then
+    echo "[start] 8080 已设为 public"
+  else
+    echo "[start] 警告：8080 公开设置失败，可手动跑 gh codespace ports visibility 8080:public -c \$CODESPACE_NAME"
+  fi
+fi
+
 echo "[start] 号池模型数: $(curl -s --noproxy '*' -m 5 http://127.0.0.1:18901/v1/models -H "Authorization: Bearer $LAN_KEY" | grep -o '"id"' | wc -l)"
 echo "[start] 全部完成。Open WebUI → http://localhost:8080"
